@@ -52,7 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/process-build-meta.mjs .tmp/build-meta.json
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare Workers Static Assets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -61,5 +61,4 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets must be configured in the publish environment."
             exit 1
           fi
-          npx --yes wrangler@4 pages project create pluxum-registry --production-branch main || true
-          npx --yes wrangler@4 pages deploy dist --project-name pluxum-registry --branch main
+          npx --yes wrangler@4 deploy
