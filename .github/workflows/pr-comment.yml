@@ -1,0 +1,74 @@
+name: PR Comment
+
+on:
+  workflow_run:
+    workflows: ['PR Check']
+    types: [completed]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download review report
+        id: download
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const artifacts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.payload.workflow_run.id,
+            })
+            const target = artifacts.data.artifacts.find((a) => a.name === 'pr-review-report')
+            if (!target) {
+              core.info('No pr-review-report artifact found; skipping comment.')
+              return
+            }
+            const download = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              artifact_id: target.id,
+              archive_format: 'zip',
+            })
+            const fs = require('node:fs')
+            fs.writeFileSync('/tmp/pr-review-report.zip', Buffer.from(download.data))
+            core.setOutput('found', 'true')
+      - name: Post or update PR comment
+        if: steps.download.outputs.found == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { execFileSync } = require('node:child_process')
+            const fs = require('node:fs')
+            execFileSync('unzip', ['-o', '/tmp/pr-review-report.zip', '-d', '/tmp/pr-report'])
+            const prNumber = Number(fs.readFileSync('/tmp/pr-report/pr-number.txt', 'utf8').trim())
+            const body = fs.readFileSync('/tmp/pr-report/pr-report.md', 'utf8').trim()
+            if (!Number.isSafeInteger(prNumber) || prNumber <= 0 || !body) return
+
+            const marker = '<!-- pluxum-registry-pr-report -->'
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+            })
+            const existing = comments.find((c) => c.body?.includes(marker))
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              })
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: prNumber,
+                body,
+              })
+            }

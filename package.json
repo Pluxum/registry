@@ -1,0 +1,34 @@
+{
+	"name": "pluxum-registry",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Static plugin registry and signed safety list for Pluxum (https://registry.pluxum.dev).",
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"engines": {
+		"node": ">=24",
+		"pnpm": ">=11 <12"
+	},
+	"packageManager": "pnpm@11.28.6",
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"check-pr": "node src/check-pr.ts",
+		"build": "node src/build.ts",
+		"key:generate": "node scripts/generate-key.mjs"
+	},
+	"dependencies": {
+		"@pluxum/runtime": "^0.4.0",
+		"marked": "^18.0.0",
+		"sanitize-html": "^2.19.0",
+		"semver": "^7.7.0",
+		"zod": "^4.6.0"
+	},
+	"devDependencies": {
+		"@types/node": "^24.0.0",
+		"@types/sanitize-html": "^2.16.0",
+		"@types/semver": "^7.7.0",
+		"typescript": "^5.9.0",
+		"vitest": "^4.1.0"
+	}
+}

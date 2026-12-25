@@ -1,0 +1,64 @@
+name: Publish Registry
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: publish-registry
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: publish
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Restore inspection cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/inspections.json
+          key: pluxum-registry-inspections-${{ github.run_id }}
+          restore-keys: |
+            pluxum-registry-inspections-
+      - name: Build static registry and sign safety list
+        env:
+          SAFETY_LIST_SIGNING_KEY: ${{ secrets.SAFETY_LIST_SIGNING_KEY }}
+          PLUXUM_REGISTRY_LIVE_URL: https://registry.pluxum.dev
+        run: |
+          pnpm build \
+            --out dist \
+            --cache .cache/inspections.json \
+            --live-url "$PLUXUM_REGISTRY_LIVE_URL" \
+            --meta-out .tmp/build-meta.json
+      - name: Persist malware advisories and open review PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/process-build-meta.mjs .tmp/build-meta.json
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets must be configured in the publish environment."
+            exit 1
+          fi
+          npx --yes wrangler@4 pages deploy dist --project-name pluxum-registry --branch main

@@ -1,0 +1,19 @@
+{
+	"id": "guestbook",
+	"package": "@pluxum/plugin-guestbook",
+	"repositoryId": "1506349787",
+	"ownerId": "373626106",
+	"repositoryUrl": "https://github.com/Pluxum/plugin-guestbook",
+	"status": "active",
+	"watchFrom": "2026-12-25T19:40:42.431Z",
+	"approved": [
+		{
+			"version": "0.1.1",
+			"integrity": "sha512-L2URefPwcMk8QBtk9NxdfWla17h4Ct+EFiPd4fqxHI89vgKrPDf82nQd4RSi5bg+/8b+9GsE5f47Pd5HjX4hdQ==",
+			"reviewedAt": "2026-12-25T19:42:00.000Z",
+			"note": "Initial official listing of @pluxum/plugin-guestbook under Pluxum org",
+			"acceptedVulns": []
+		}
+	],
+	"rejected": []
+}

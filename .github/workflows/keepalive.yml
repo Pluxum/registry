@@ -1,0 +1,74 @@
+name: Keepalive & Safety List Guard
+
+on:
+  schedule:
+    - cron: '0 3 1,15 * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  issues: write
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check safety list freshness and keep scheduled workflow active
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const url = 'https://registry.pluxum.dev/safety-list.jws'
+            let problem = null
+            try {
+              const res = await fetch(url, { headers: { 'user-agent': 'pluxum-registry-guard' } })
+              if (!res.ok) {
+                problem = `GET ${url} returned HTTP ${res.status}`
+              } else {
+                const jws = (await res.text()).trim()
+                const payloadB64 = jws.split('.')[1]
+                const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'))
+                const expiresAt = Date.parse(payload.expiresAt)
+                const remainingDays = (expiresAt - Date.now()) / (24 * 60 * 60 * 1000)
+                core.info(`Safety list sequence ${payload.sequence} expires in ${remainingDays.toFixed(1)} days (${payload.expiresAt})`)
+                if (!Number.isFinite(remainingDays) || remainingDays < 10) {
+                  problem = `Safety list sequence ${payload.sequence} expires in ${remainingDays.toFixed(1)} days (${payload.expiresAt})`
+                }
+              }
+            } catch (error) {
+              problem = `Failed to fetch ${url}: ${error.message}`
+            }
+
+            // Re-enable Publish Registry workflow if GitHub paused it after 60 days of inactivity.
+            try {
+              await github.rest.actions.enableWorkflow({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id: 'publish.yml',
+              })
+            } catch (error) {
+              core.warning(`Could not enable publish.yml: ${error.message}`)
+            }
+
+            if (problem) {
+              await github.rest.actions.createWorkflowDispatch({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id: 'publish.yml',
+                ref: 'main',
+              })
+              const title = '[Alert] Safety list freshness check failed'
+              const open = await github.rest.issues.listForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: 'open',
+              })
+              if (!open.data.some((issue) => issue.title === title)) {
+                await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title,
+                  body: `${problem}\n\nTriggered a manual \`publish.yml\` dispatch to refresh the safety list.`,
+                })
+              }
+            }
