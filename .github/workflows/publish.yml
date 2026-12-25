@@ -61,4 +61,5 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets must be configured in the publish environment."
             exit 1
           fi
+          npx --yes wrangler@4 pages project create pluxum-registry --production-branch main || true
           npx --yes wrangler@4 pages deploy dist --project-name pluxum-registry --branch main
