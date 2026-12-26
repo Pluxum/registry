@@ -410,7 +410,7 @@ function buildIndexHtml(pluginCount: number, generatedAt: string): string {
     code { background: #f3f4f6; padding: 0.15rem 0.35rem; border-radius: 3px; font-size: 0.9em; }
     a { color: #0f62fe; }
     ul { padding-left: 1.25rem; }
-    .meta { color: #6b7280; font-size: 0.9rem; }
+    .meta { display: flex; flex-wrap: wrap; column-gap: 1.5rem; color: #6b7280; font-size: 0.9rem; }
   </style>
 </head>
 <body>
@@ -421,7 +421,10 @@ function buildIndexHtml(pluginCount: number, generatedAt: string): string {
     <li><code>/plugins/&lt;id&gt;.json</code> &mdash; Plugin details, capabilities, advisories, and README</li>
     <li><a href="/safety-list.jws"><code>/safety-list.jws</code></a> &mdash; Ed25519-signed safety list</li>
   </ul>
-  <p class="meta">Updated ${generatedAt} &middot; Source: <a href="https://github.com/Pluxum/registry">Pluxum/registry</a></p>
+  <p class="meta">
+    <span>Updated ${generatedAt}</span>
+    <span>Source: <a href="https://github.com/Pluxum/registry">Pluxum/registry</a></span>
+  </p>
 </body>
 </html>
 `
