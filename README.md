@@ -13,7 +13,7 @@ independently before installation.
 | --- | --- |
 | `GET /index.json` | Full catalogue index (`format: 1`, `generatedAt`, `items`) |
 | `GET /plugins/<id>.json` | Plugin detail, capabilities, version list, advisories, and sanitized README HTML |
-| `GET /safety-list.jws` | Ed25519-signed safety list (`application/jose`) with recalls and reviewed tarballs |
+| `GET /safety-list.jws` | Ed25519-signed safety list (`application/jose`) with recalls and approved tarballs |
 
 ## Repository Structure
 
@@ -29,6 +29,31 @@ independently before installation.
 4. Once a maintainer merges the PR, the next publish run deploys the updated catalogue and signed safety list.
 
 Subsequent patch/minor upgrades that keep the same repository, owner, publisher, capabilities, browser code status, clean SQL, and zero unaccepted OSV advisories are listed automatically during the 30-minute poll. Upgrades that expand capabilities or trigger any hold rule open a review PR for manual approval.
+
+## No Review Badge, Only Warnings
+
+The catalogue does not label plugins as reviewed, and listing one is not a promise about its code. An `approved`
+entry admits a first release, or one that tripped a hold rule. Releases with known problems get a safety advisory.
+
+To flag one, add `advisories/PXA-<NNNN>.json` and push to `main`:
+
+```json
+{
+	"id": "PXA-0001",
+	"package": "some-plugin",
+	"versions": "<=1.2.0",
+	"level": "vulnerable",
+	"reason": { "zh-CN": "任何人都能删别人的留言", "en": "Anyone can delete any entry" },
+	"publishedAt": "2026-12-27T00:00:00.000Z"
+}
+```
+
+| Level | What Pluxum instances do |
+| --- | --- |
+| `abandoned` | Show a notice and the suggested replacement |
+| `vulnerable` | Warn admins and show the fixed version |
+| `blocked` | Refuse installs and upgrades to the affected versions |
+| `malicious` | Refuse installs and stop installed copies |
 
 ## Reporting a Plugin
 
