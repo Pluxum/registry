@@ -404,7 +404,7 @@ function buildIndexHtml(pluginCount: number, generatedAt: string): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Pluxum Plugin Registry</title>
+  <title>Pluxum Module Catalog</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.6; color: #1f2937; }
     code { background: #f3f4f6; padding: 0.15rem 0.35rem; border-radius: 3px; font-size: 0.9em; }
@@ -414,11 +414,11 @@ function buildIndexHtml(pluginCount: number, generatedAt: string): string {
   </style>
 </head>
 <body>
-  <h1>Pluxum Plugin Registry</h1>
-  <p>Static plugin catalogue and signed safety list for <a href="https://github.com/Pluxum/pluxum">Pluxum</a>. Plugin tarballs are downloaded directly from npm by each Pluxum host.</p>
+  <h1>Pluxum Module Catalog</h1>
+  <p>Static module catalog and signed safety list for <a href="https://github.com/Pluxum/pluxum">Pluxum</a>. Module tarballs are downloaded directly from npm by each Pluxum host.</p>
   <ul>
-    <li><a href="/index.json"><code>/index.json</code></a> &mdash; Plugin catalogue (${pluginCount} listed)</li>
-    <li><code>/plugins/&lt;id&gt;.json</code> &mdash; Plugin details, capabilities, advisories, and README</li>
+    <li><a href="/index.json"><code>/index.json</code></a> &mdash; Module catalog (${pluginCount} listed)</li>
+    <li><code>/plugins/&lt;id&gt;.json</code> &mdash; Module details, capabilities, advisories, and README</li>
     <li><a href="/safety-list.jws"><code>/safety-list.jws</code></a> &mdash; Ed25519-signed safety list</li>
   </ul>
   <p class="meta">
@@ -452,27 +452,40 @@ export async function buildRegistry(options: BuildOptions): Promise<BuildMeta> {
 	const activeAdvisoryFiles: AdvisoryFile[] = repo.advisories.filter(
 		(item) => item.withdrawnAt === undefined,
 	)
-	const existingMalwareKeys = new Set(
-		activeAdvisoryFiles
+	// Withdrawn advisories count too, so a maintainer's withdrawal is not undone by the next run.
+	const knownOsvKeys = new Set(
+		repo.advisories
 			.filter((item) => item.source !== undefined)
 			.map((item) => `${item.package}@${item.versions}#${item.source}`),
 	)
 
-	const registerMalware = (packageName: string, version: string, vulns: readonly Vulnerability[]) => {
+	/** Flags what OSV knows about a version: malware is blocked, an ordinary bug is a warning. */
+	const registerOsvAdvisories = (
+		packageName: string,
+		version: string,
+		vulns: readonly Vulnerability[],
+		accepted: readonly string[],
+	) => {
 		for (const vuln of vulns) {
-			if (!vuln.malicious) continue
+			if (!vuln.malicious && accepted.includes(vuln.id)) continue
 			const key = `${packageName}@${version}#${vuln.id}`
-			if (existingMalwareKeys.has(key)) continue
-			existingMalwareKeys.add(key)
+			if (knownOsvKeys.has(key)) continue
+			knownOsvKeys.add(key)
+			const summary = vuln.summary.slice(0, REASON_MAX)
 			const created: AdvisoryFile = {
 				id: padAdvisoryId(nextPxa++),
 				package: packageName,
 				versions: version,
-				level: 'blocked',
-				reason: {
-					'zh-CN': 'OSV 漏洞库将它列为恶意软件，等待人工确认',
-					en: vuln.summary.slice(0, REASON_MAX) || 'Listed as malware by OSV, awaiting review',
-				},
+				level: vuln.malicious ? 'blocked' : 'vulnerable',
+				reason: vuln.malicious
+					? {
+							'zh-CN': 'OSV 漏洞库将它列为恶意软件，等待人工确认',
+							en: summary || 'Listed as malware by OSV, awaiting review',
+						}
+					: {
+							'zh-CN': `OSV 漏洞库记录了已知漏洞 ${vuln.id}`,
+							en: summary || `Known vulnerability ${vuln.id} in the OSV database`,
+						},
 				url: `https://osv.dev/vulnerability/${encodeURIComponent(vuln.id)}`,
 				publishedAt: new Date(now()).toISOString(),
 				source: vuln.id,
@@ -551,7 +564,12 @@ export async function buildRegistry(options: BuildOptions): Promise<BuildMeta> {
 
 				const inspection = await getInspection(pkg.package, version, integrityHint)
 				const vulns = await findVulnerabilities(options.fetch, pkg.package, version)
-				registerMalware(pkg.package, version, vulns)
+				registerOsvAdvisories(
+					pkg.package,
+					version,
+					vulns,
+					approvedByVersion.get(version)?.acceptedVulns ?? [],
+				)
 
 				const refusal: Finding | null =
 					inspection.refusal ??
@@ -573,31 +591,8 @@ export async function buildRegistry(options: BuildOptions): Promise<BuildMeta> {
 						)
 						continue
 					}
-					const unaccepted = vulns.filter((v) => !approved.acceptedVulns.includes(v.id))
-					if (unaccepted.length > 0) {
-						const nonMalware = unaccepted.filter((v) => !v.malicious)
-						if (nonMalware.length > 0) {
-							heldReviews.push({
-								id: pkg.id,
-								package: pkg.package,
-								version,
-								integrity: inspection.integrity,
-								previousVersion: listed.at(-1)?.version ?? null,
-								findings: nonMalware.map((v) => ({ code: 'vulnerability', detail: v.id })),
-								repositoryUrl: inspection.repositoryUrl,
-								repositoryId: inspection.repositoryId,
-								ownerId: inspection.ownerId,
-								publisher: inspection.publisher,
-								destructiveSql: inspection.destructiveSql,
-								capabilities: inspection.capabilities,
-								suggestedApproved: {
-									...approved,
-									acceptedVulns: [...new Set([...approved.acceptedVulns, ...nonMalware.map((v) => v.id)])],
-								},
-							})
-						}
-						continue
-					}
+					// Malware is never listed. Anything else stays, flagged by its advisory.
+					if (vulns.some((v) => v.malicious)) continue
 					listed.push({
 						version,
 						integrity: inspection.integrity,
@@ -610,10 +605,8 @@ export async function buildRegistry(options: BuildOptions): Promise<BuildMeta> {
 
 				// Auto-discovered version published after `watchFrom`
 				const previous = listed.toSorted((a, b) => compareVersionsDesc(a.version, b.version))[0]
-				const holdFindings: Finding[] = [
-					...reasonsToHold(inspection, pkg, previous?.inspection),
-					...vulns.map((v): Finding => ({ code: 'vulnerability', detail: v.id })),
-				]
+				const holdFindings = reasonsToHold(inspection, pkg, previous?.inspection)
+				if (vulns.some((v) => v.malicious)) continue
 				if (holdFindings.length === 0) {
 					listed.push({
 						version,
@@ -622,7 +615,7 @@ export async function buildRegistry(options: BuildOptions): Promise<BuildMeta> {
 						deprecated,
 						reviewed: false,
 					})
-				} else if (!vulns.some((v) => v.malicious)) {
+				} else {
 					heldReviews.push({
 						id: pkg.id,
 						package: pkg.package,
@@ -640,7 +633,8 @@ export async function buildRegistry(options: BuildOptions): Promise<BuildMeta> {
 							version,
 							integrity: inspection.integrity,
 							reviewedAt: new Date(now()).toISOString(),
-							acceptedVulns: vulns.map((v) => v.id),
+							// Merging admits the release; it does not silence its advisories.
+							acceptedVulns: [],
 						},
 					})
 				}
@@ -993,8 +987,8 @@ export async function checkPullRequest(options: CheckPrOptions): Promise<PrCheck
 					if (vuln.malicious) {
 						errors.push(`OSV malware advisory: ${vuln.id} (${vuln.summary || 'malicious'})`)
 					} else if (!approved.acceptedVulns.includes(vuln.id)) {
-						errors.push(
-							`Unaccepted OSV vulnerability: ${vuln.id}${vuln.summary ? ` — ${vuln.summary}` : ''}`,
+						warnings.push(
+							`Known OSV vulnerability, will be listed as vulnerable: ${vuln.id}${vuln.summary ? ` — ${vuln.summary}` : ''}`,
 						)
 					} else {
 						warnings.push(`Accepted OSV vulnerability: ${vuln.id}`)

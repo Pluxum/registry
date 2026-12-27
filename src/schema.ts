@@ -65,7 +65,7 @@ export const ApprovedReleaseSchema = z.object({
 	integrity: z.string().min(1),
 	reviewedAt: IsoDateTime,
 	note: z.string().max(1000).optional(),
-	/** Non-malicious OSV vulnerability IDs explicitly accepted by a reviewer for this version. */
+	/** Non-malicious OSV ids a maintainer dismissed for this version: no advisory is raised for them. */
 	acceptedVulns: z.array(z.string().min(1)).default([]),
 })
 export type ApprovedRelease = z.infer<typeof ApprovedReleaseSchema>

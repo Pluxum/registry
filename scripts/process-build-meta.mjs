@@ -1,6 +1,6 @@
 // Processes `.tmp/build-meta.json` emitted by `src/build.ts` during publish runs:
-// 1. Commits any newly auto-generated OSV malware `blocked` advisories to `advisories/` and opens
-//    a tracking Issue so a maintainer can confirm whether to escalate them to `malicious`.
+// 1. Commits any new advisories raised from OSV to `advisories/`. For malware (`blocked`) it also
+//    opens an Issue so a maintainer can confirm whether to escalate it to `malicious`.
 // 2. Opens or updates review PRs for newly held plugin versions (skipping rejected ones).
 import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -23,7 +23,7 @@ function gh(...args) {
 	return execFileSync('gh', args, { cwd: repoDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 }
 
-// 1. Persist auto-generated malware advisories to main and open tracking Issues.
+// 1. Persist advisories raised from OSV to main, and open tracking Issues for malware.
 if (Array.isArray(meta.newAdvisories) && meta.newAdvisories.length > 0) {
 	await mkdir(resolve(repoDir, 'advisories'), { recursive: true })
 	for (const advisory of meta.newAdvisories) {
@@ -34,10 +34,10 @@ if (Array.isArray(meta.newAdvisories) && meta.newAdvisories.length > 0) {
 	git('config', 'user.name', 'github-actions[bot]')
 	git('config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com')
 	const ids = meta.newAdvisories.map((a) => a.id).join(', ')
-	git('commit', '-m', `chore(advisories): auto-block OSV malware (${ids})`)
+	git('commit', '-m', `chore(advisories): flag releases listed by OSV (${ids})`)
 	git('push', 'origin', 'HEAD:main')
 
-	for (const advisory of meta.newAdvisories) {
+	for (const advisory of meta.newAdvisories.filter((item) => item.level === 'blocked')) {
 		const title = `[Malware Review] ${advisory.id}: ${advisory.package}@${advisory.versions}`
 		const body = [
 			`Automated OSV malware detection created **${advisory.id}** (\`level: "blocked"\`) and updated \`safety-list.jws\`.`,
@@ -90,7 +90,7 @@ if (Array.isArray(meta.heldReviews) && meta.heldReviews.length > 0) {
 			.map((f) => `- \`${f.code}\`${f.detail ? `: ${f.detail}` : ''}`)
 			.join('\n')
 		const body = [
-			`Automated review hold for **\`${item.package}@${item.version}\`** (plugin \`${item.id}\`).`,
+			`Automated review hold for **\`${item.package}@${item.version}\`** (module \`${item.id}\`).`,
 			'',
 			'### Why this version was held',
 			findingsList,

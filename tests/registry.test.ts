@@ -403,3 +403,95 @@ describe('checkPullRequest', () => {
 		expect(createHash('sha256').update('ok').digest('hex')).toHaveLength(64)
 	})
 })
+
+describe('OSV findings', () => {
+	const run = async (
+		vulns: Record<string, { id: string; summary: string }[]>,
+		advisories: readonly unknown[] = [],
+	) => {
+		const repoDir = resolve(workDir, 'repo')
+		const outDir = resolve(workDir, 'dist')
+		const cacheFile = resolve(workDir, 'cache.json')
+		await writeRepo(repoDir, [makeManifest()])
+		await mkdir(resolve(repoDir, 'advisories'), { recursive: true })
+		for (const advisory of advisories as { id: string }[]) {
+			await writeFile(resolve(repoDir, 'advisories', `${advisory.id}.json`), JSON.stringify(advisory))
+		}
+		await writeCache(cacheFile, [
+			makeInspection({ version: '1.0.0', integrity: 'sha512-aaa' }),
+			makeInspection({
+				version: '1.0.1',
+				integrity: 'sha512-bbb',
+				publishedAt: '2026-12-21T00:00:00.000Z',
+			}),
+		])
+		const fakeFetch = async (input: string | URL, init?: RequestInit): Promise<Response> => {
+			const url = String(input)
+			if (url.includes('registry.npmjs.org')) {
+				return Response.json({
+					versions: {
+						'1.0.0': { dist: { integrity: 'sha512-aaa' } },
+						'1.0.1': { dist: { integrity: 'sha512-bbb' } },
+					},
+					time: { '1.0.0': '2026-12-20T00:00:00.000Z', '1.0.1': '2026-12-21T00:00:00.000Z' },
+				})
+			}
+			if (url.includes('api.osv.dev')) {
+				const { version } = JSON.parse(String(init?.body))
+				return Response.json({ vulns: vulns[version] ?? [] })
+			}
+			return new Response(null, { status: 404 })
+		}
+		const meta = await buildRegistry({
+			repoDir,
+			outDir,
+			cacheFile,
+			signingKey,
+			registry: noopRegistry,
+			verify: noopVerify,
+			fetch: fakeFetch,
+			now: () => NOW,
+		})
+		const detail = JSON.parse(await readFile(resolve(outDir, 'plugins/demo.json'), 'utf8'))
+		return { meta, detail }
+	}
+
+	it('keeps vulnerable releases listed and flags them, approved or not', async () => {
+		const { meta, detail } = await run({
+			'1.0.0': [{ id: 'GHSA-old', summary: 'old bug' }],
+			'1.0.1': [{ id: 'GHSA-new', summary: 'new bug' }],
+		})
+		expect(meta.heldReviews).toEqual([])
+		expect(meta.newAdvisories.map((a) => [a.versions, a.level])).toEqual([
+			['1.0.0', 'vulnerable'],
+			['1.0.1', 'vulnerable'],
+		])
+		expect(detail.versions.map((v: { version: string; advisory: string }) => [v.version, v.advisory])).toEqual([
+			['1.0.1', 'vulnerable'],
+			['1.0.0', 'vulnerable'],
+		])
+	})
+
+	it('never lists malware', async () => {
+		const { meta, detail } = await run({ '1.0.1': [{ id: 'MAL-1', summary: 'steals things' }] })
+		expect(meta.newAdvisories.map((a) => a.level)).toEqual(['blocked'])
+		expect(detail.versions.map((v: { version: string }) => v.version)).toEqual(['1.0.0'])
+	})
+
+	it('does not raise a withdrawn advisory again', async () => {
+		const { meta, detail } = await run({ '1.0.1': [{ id: 'GHSA-new', summary: 'not real' }] }, [
+			{
+				id: 'PXA-0001',
+				package: '@pluxum/plugin-demo',
+				versions: '1.0.1',
+				level: 'vulnerable',
+				reason: {},
+				publishedAt: '2026-12-21T00:00:00.000Z',
+				withdrawnAt: '2026-12-22T00:00:00.000Z',
+				source: 'GHSA-new',
+			},
+		])
+		expect(meta.newAdvisories).toEqual([])
+		expect(detail.advisory).toBeNull()
+	})
+})
