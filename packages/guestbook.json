@@ -13,6 +13,13 @@
 			"reviewedAt": "2026-12-25T19:42:00.000Z",
 			"note": "Initial official listing of @pluxum/plugin-guestbook under Pluxum org",
 			"acceptedVulns": []
+		},
+		{
+			"version": "0.1.2",
+			"integrity": "sha512-+AZYvnZ/JKPUGEuY+IKpiugOVRTz5ke/cUlbkHlyobfUr3Irz1w3UaukxM8ncjkrTrkZXR5obfc6g5oUBSGrFw==",
+			"reviewedAt": "2026-12-27T01:49:32.000Z",
+			"note": "README and package description only; built files are identical to 0.1.1",
+			"acceptedVulns": []
 		}
 	],
 	"rejected": []
