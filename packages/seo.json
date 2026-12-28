@@ -1,0 +1,19 @@
+{
+	"id": "seo",
+	"package": "@pluxum/plugin-seo",
+	"repositoryId": "1515757661",
+	"ownerId": "373626106",
+	"repositoryUrl": "https://github.com/Pluxum/plugin-seo",
+	"status": "active",
+	"watchFrom": "2026-12-28T22:30:00.000Z",
+	"approved": [
+		{
+			"version": "0.1.0",
+			"integrity": "sha512-smZQqOrd82pUTbxv8QBF7IvsFzbC0lQ8yqqUqHaQXQNRGzjSCfEZLRuTjVg5lMhsOAo8RA8D2YCHkxyQruwNQA==",
+			"reviewedAt": "2026-12-28T22:31:00.000Z",
+			"note": "Initial official listing of @pluxum/plugin-seo under Pluxum org",
+			"acceptedVulns": []
+		}
+	],
+	"rejected": []
+}

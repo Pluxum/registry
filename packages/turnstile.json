@@ -1,0 +1,19 @@
+{
+	"id": "turnstile",
+	"package": "@pluxum/plugin-turnstile",
+	"repositoryId": "1515757509",
+	"ownerId": "373626106",
+	"repositoryUrl": "https://github.com/Pluxum/plugin-turnstile",
+	"status": "active",
+	"watchFrom": "2026-12-28T22:30:00.000Z",
+	"approved": [
+		{
+			"version": "0.1.0",
+			"integrity": "sha512-26/cfYgk5in/BVe/XSBYnhzp6WVRHj8+JqYyDC8nLQmiryRmmpDfNznncY6AutX5DtIedJW1xy0sOynYzfs3gg==",
+			"reviewedAt": "2026-12-28T22:31:00.000Z",
+			"note": "Initial official listing of @pluxum/plugin-turnstile under Pluxum org",
+			"acceptedVulns": []
+		}
+	],
+	"rejected": []
+}

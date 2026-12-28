@@ -1,0 +1,19 @@
+{
+	"id": "totp",
+	"package": "@pluxum/plugin-totp",
+	"repositoryId": "1515757741",
+	"ownerId": "373626106",
+	"repositoryUrl": "https://github.com/Pluxum/plugin-totp",
+	"status": "active",
+	"watchFrom": "2026-12-28T22:30:00.000Z",
+	"approved": [
+		{
+			"version": "0.1.0",
+			"integrity": "sha512-OvHvTXLfYGvZohuxI8z3ct5I0WrshrojA93hAxZtYQNOEKzkCeUMaVfGqO8e4vx2IYxQH57/PbRWvfMounqrxw==",
+			"reviewedAt": "2026-12-28T22:31:00.000Z",
+			"note": "Initial official listing of @pluxum/plugin-totp under Pluxum org",
+			"acceptedVulns": []
+		}
+	],
+	"rejected": []
+}

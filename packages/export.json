@@ -1,0 +1,19 @@
+{
+	"id": "export",
+	"package": "@pluxum/plugin-export",
+	"repositoryId": "1515757823",
+	"ownerId": "373626106",
+	"repositoryUrl": "https://github.com/Pluxum/plugin-export",
+	"status": "active",
+	"watchFrom": "2026-12-28T22:30:00.000Z",
+	"approved": [
+		{
+			"version": "0.1.0",
+			"integrity": "sha512-4Aw39ghXk2SrEg6T+3OxrKeexuOgaoXBjJaiw07vzI5VANt318bT2sR0b8kDL48ZmMCVZ3qq5qy03lkPes5IjQ==",
+			"reviewedAt": "2026-12-28T22:31:00.000Z",
+			"note": "Initial official listing of @pluxum/plugin-export under Pluxum org",
+			"acceptedVulns": []
+		}
+	],
+	"rejected": []
+}

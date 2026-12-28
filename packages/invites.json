@@ -1,0 +1,19 @@
+{
+	"id": "invites",
+	"package": "@pluxum/plugin-invites",
+	"repositoryId": "1515757574",
+	"ownerId": "373626106",
+	"repositoryUrl": "https://github.com/Pluxum/plugin-invites",
+	"status": "active",
+	"watchFrom": "2026-12-28T22:30:00.000Z",
+	"approved": [
+		{
+			"version": "0.1.0",
+			"integrity": "sha512-YfXrzW/A9G9M1SRTpydSUozVO3OroUDMcvVPVZx5YjFYVffeXUECVq8vOBCRhrpdU7GqnWZwXsksK/uBo28iiw==",
+			"reviewedAt": "2026-12-28T22:31:00.000Z",
+			"note": "Initial official listing of @pluxum/plugin-invites under Pluxum org",
+			"acceptedVulns": []
+		}
+	],
+	"rejected": []
+}
